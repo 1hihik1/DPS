@@ -49,6 +49,8 @@ namespace DPS.EditorTools
             DPSVaz06CarBuilder.BuildPrefab();
             DPSNivaCarBuilder.BuildPrefab();
             DPSCarKit.WireFleet();
+            // Keep ui_plate_bg license-plate framing across rebuilds.
+            DPSArtCarPlates.ApplyPlateBackingFleet();
             EnsureBuildSceneFirst();
 
             AssetDatabase.SaveAssets();

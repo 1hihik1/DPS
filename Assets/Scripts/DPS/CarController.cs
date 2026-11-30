@@ -118,6 +118,9 @@ namespace DPS
         public bool WasInspected => m_InspectionDone;
         public bool IsActive => m_State != CarState.Done;
 
+        /// <summary>Driver patience multiplier set by the shift difficulty (Calm &gt; 1, Hard &lt; 1).</summary>
+        public float PatienceScale { get; set; } = 1f;
+
         /// <summary>Raised when the car reaches the stop line and is ready to inspect.</summary>
         public event System.Action<CarController> Arrived;
 
@@ -343,7 +346,7 @@ namespace DPS
 
         void UpdateWaiting()
         {
-            if (m_Honked || Time.time - m_WaitStartedAt < patienceSeconds)
+            if (m_Honked || Time.time - m_WaitStartedAt < patienceSeconds * PatienceScale)
                 return;
 
             m_Honked = true;

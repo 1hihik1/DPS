@@ -154,6 +154,9 @@ namespace DPS.EditorTools
             bubble.localPosition = new Vector3(bubble.localPosition.x, bubble.localPosition.y, P(0f, 0f, -0.33f).z);
             DPSCarExtras.Apply(root, new Vector3(-0.42f, 0.46f, -0.17f));
 
+            // Keep license-plate ui_plate_bg framing on rebuild.
+            DPSArtCarPlates.ApplyPlateBacking(root.gameObject);
+
             // Paint: one shared white material, tinted per spawn through CarController's property block.
             var panels = new List<Object>();
             foreach (var n in PaintParts)

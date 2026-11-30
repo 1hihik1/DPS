@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 using UnityEngine.Serialization;
+using UnityEngine.UI;
 
 namespace DPS
 {
@@ -19,6 +20,7 @@ namespace DPS
         public int bribesTaken;
         public int bribeMoney;
         public int money;
+        public int carsPlanned;
         public float seconds;
 
         public int AccuracyPercent => carsHandled == 0 ? 0 : Mathf.RoundToInt(carsCorrect * 100f / carsHandled);
@@ -57,7 +59,9 @@ namespace DPS
         [SerializeField] bool autoStartOnPlay = false;
 
         [SerializeField, Min(1)] int carsPerShift = 5;
-        [SerializeField, Min(10f)] float shiftSeconds = 240f;
+        [Tooltip("Shift length in seconds; 0 = no time limit.")]
+        [SerializeField, Min(0f)] float shiftSeconds = 240f;
+        [SerializeField] ShiftDifficulty difficulty = ShiftDifficulty.Normal;
         [SerializeField] int seed;
 
         [Tooltip("Delay between a cleared car and the next spawn.")]
@@ -101,6 +105,12 @@ namespace DPS
 
         [SerializeField] TMP_Text wantedCrimeText;
 
+        [Tooltip("Wanted poster graphic; one of 4 baked suspects chosen at random per shift.")]
+        [SerializeField] Image wantedBoardImage;
+
+        [Tooltip("4 wanted posters (ui_wanted_bg_1..4).")]
+        [SerializeField] Sprite[] wantedPosters;
+
         [Tooltip("Desk HUD: cars remaining, timer, money.")]
         [SerializeField] TMP_Text statusText;
 
@@ -114,6 +124,18 @@ namespace DPS
         [SerializeField] GameObject summaryRoot;
 
         [SerializeField] TMP_Text summaryText;
+
+        [Header("Summary board value fields (ui_summary_bg has labels + boxes baked)")]
+        [SerializeField] TMP_Text summaryDetainedText;
+
+        [SerializeField] TMP_Text summaryErrorsText;
+
+        [SerializeField] TMP_Text summaryBribesText;
+
+        [SerializeField] TMP_Text summaryVerdictText;
+
+        [Tooltip("Humorous verdict remark + one-line breakdown under the verdict box.")]
+        [SerializeField] TMP_Text summaryCommentText;
 
         [Header("Audio")]
         [SerializeField] AudioSource audioSource;
@@ -157,6 +179,34 @@ namespace DPS
         public bool IsRunning => m_Running;
         public int CarsRemaining => Mathf.Max(0, carsPerShift - m_Handled);
         public int Money => m_Money;
+
+        public static readonly float[] DurationPresets = { 120f, 240f, 360f, 0f };
+        public static readonly int[] CarPresets = { 3, 5, 8, 10 };
+
+        /// <summary>Shift length in seconds; 0 means unlimited. Applied on the next BeginShift.</summary>
+        public float shiftDurationSeconds { get => shiftSeconds; set => shiftSeconds = Mathf.Max(0f, value); }
+        public int CarsPerShift { get => carsPerShift; set => carsPerShift = Mathf.Max(1, value); }
+        public ShiftDifficulty Difficulty { get => difficulty; set => difficulty = value; }
+        bool HasTimeLimit => shiftSeconds > 0f;
+
+        /// <summary>Changes the settings between shifts; ignored while a shift is running.</summary>
+        public void Configure(float seconds, int cars, ShiftDifficulty mode)
+        {
+            if (m_Running)
+                return;
+
+            shiftDurationSeconds = seconds;
+            CarsPerShift = cars;
+            Difficulty = mode;
+        }
+
+        public static string FormatDuration(float seconds)
+        {
+            if (seconds <= 0f)
+                return "\u221E";
+            var s = Mathf.RoundToInt(seconds);
+            return (s / 60) + ":" + (s % 60).ToString("00");
+        }
 
         Quaternion BarrierOpenRotation => m_BarrierHome * Quaternion.AngleAxis(barrierOpenAngle, barrierOpenAxis);
 
@@ -207,6 +257,7 @@ namespace DPS
                 return;
 
             Unsubscribe();
+            DeskToolHome.ReturnAllToDesk();
 
             m_Rng = new System.Random(seed == 0 ? System.Environment.TickCount : seed);
             m_Plan.Clear();
@@ -270,7 +321,7 @@ namespace DPS
             for (var i = 0; i < carsPerShift; i++)
             {
                 var isWanted = i == wantedIndex;
-                m_Plan.Add(CarData.Create(i, isWanted, m_WantedPlate, m_Rng));
+                m_Plan.Add(CarData.Create(i, isWanted, m_WantedPlate, m_Rng, difficulty));
                 if (isWanted)
                     m_WantedCrime = m_Plan[i].crimeDescription;
             }
@@ -471,6 +522,7 @@ namespace DPS
             car.Arrived += OnCarArrived;
             car.Missed += OnCarMissed;
             car.Initialise(data, pose);
+            car.PatienceScale = difficulty == ShiftDifficulty.Calm ? 1.5f : difficulty == ShiftDifficulty.Hard ? 0.75f : 1f;
 
             ActiveCar = car;
 
@@ -516,7 +568,7 @@ namespace DPS
 
             if (m_Spawned < m_Plan.Count)
             {
-                m_Plan[m_Spawned] = CarData.Create(m_Spawned, false, m_WantedPlate, m_Rng);
+                m_Plan[m_Spawned] = CarData.Create(m_Spawned, false, m_WantedPlate, m_Rng, difficulty);
                 m_PlanPrefabs[m_Spawned] = PickPrefab(m_LastPrefab);
             }
 
@@ -673,7 +725,7 @@ namespace DPS
                 return;
 
             var elapsed = Time.time - m_ShiftStart;
-            if (elapsed < shiftSeconds)
+            if (!HasTimeLimit || elapsed < shiftSeconds)
             {
                 UpdateStatus();
                 return;
@@ -701,6 +753,7 @@ namespace DPS
             m_BeaconRoutine = null;
             m_Releasing = 0;
             SetBeacon(false);
+            DeskToolHome.ReturnAllToDesk();
 
             if (ActiveCar != null)
             {
@@ -723,6 +776,7 @@ namespace DPS
                 bribesTaken = m_Bribes,
                 bribeMoney = m_BribeMoney,
                 money = m_Money,
+                carsPlanned = carsPerShift,
                 seconds = Time.time - m_ShiftStart,
             };
 
@@ -731,6 +785,21 @@ namespace DPS
 
             if (summaryText != null)
                 summaryText.text = FormatSummary(result);
+
+            if (summaryDetainedText != null)
+                summaryDetainedText.text = result.carsDetained.ToString();
+
+            if (summaryErrorsText != null)
+                summaryErrorsText.text = result.carsWrong.ToString();
+
+            if (summaryBribesText != null)
+                summaryBribesText.text = BribesBoxText(result);
+
+            if (summaryVerdictText != null)
+                summaryVerdictText.text = summaryCommentText != null ? VerdictTitle(result) : Verdict(result);
+
+            if (summaryCommentText != null)
+                summaryCommentText.text = SummaryComment(result);
 
             if (startRoot != null)
                 startRoot.SetActive(false);
@@ -793,6 +862,36 @@ namespace DPS
             return "Переведён регулировать движение у коровника.";
         }
 
+        /// <summary>Short rank for the boxed verdict field; the funny remark goes to the comment line.</summary>
+        public static string VerdictTitle(ShiftResult result)
+        {
+            if (result.carsHandled == 0) return "СОНЯ";
+            if (result.bribesTaken >= 2) return "ПОД СЛЕДСТВИЕМ";
+            if (result.bribesTaken == 1) return "НА ЗАМЕТКЕ";
+            if (result.AccuracyPercent >= 100) return "ГРОЗА ТРАССЫ";
+            if (result.AccuracyPercent >= 80) return "СТАРШИЙ ИНСПЕКТОР";
+            if (result.AccuracyPercent >= 50) return "ИНСПЕКТОР";
+            return "СТАЖЁР";
+        }
+
+        /// <summary>"0" or "2 (10 000 ₽)" for the bribes box.</summary>
+        public static string BribesBoxText(ShiftResult result)
+        {
+            return result.bribesTaken > 0
+                ? result.bribesTaken + " (" + FormatRub(result.bribeMoney) + " ₽)"
+                : "0";
+        }
+
+        /// <summary>Gold remark line + smaller grey breakdown line (TMP rich text).</summary>
+        public static string SummaryComment(ShiftResult result)
+        {
+            var planned = result.carsPlanned > 0 ? result.carsPlanned : result.carsHandled;
+            return "<color=#FFE08A>" + Verdict(result) + "</color>\n" +
+                   "<size=78%><color=#D8DCE4>Проверено: " + result.carsHandled + "/" + planned +
+                   " · Невиновных задержано: " + result.innocentDetained +
+                   " · Нарушителей ушло: " + result.violatorsReleased + "</color></size>";
+        }
+
 
         // ------------------------------------------------------------------- UI
 
@@ -803,6 +902,10 @@ namespace DPS
 
             if (wantedCrimeText != null)
                 wantedCrimeText.text = string.IsNullOrEmpty(m_WantedCrime) ? "НАРУШЕНИЙ НЕТ" : m_WantedCrime;
+
+            // Random wanted poster per shift (4 baked suspects); dynamic plate + crime go in a separate footer strip.
+            if (wantedBoardImage != null && wantedPosters != null && wantedPosters.Length > 0 && m_Rng != null)
+                wantedBoardImage.sprite = wantedPosters[m_Rng.Next(wantedPosters.Length)];
         }
 
         void UpdateStatus()
@@ -813,8 +916,8 @@ namespace DPS
             if (Time.time < m_HintUntil)
                 return;
 
-            var remaining = Mathf.Max(0f, shiftSeconds - (Time.time - m_ShiftStart));
-            var remainingSeconds = Mathf.CeilToInt(remaining);
+            var remaining = HasTimeLimit ? Mathf.Max(0f, shiftSeconds - (Time.time - m_ShiftStart)) : 0f;
+            var remainingSeconds = HasTimeLimit ? Mathf.CeilToInt(remaining) : -2;
             var carNumber = Mathf.Clamp(m_Handled + 1, 1, carsPerShift);
 
             // Rebuilt only when a displayed value actually changes; this runs every frame
@@ -826,9 +929,11 @@ namespace DPS
             m_LastStatusCars = carNumber;
             m_LastStatusMoney = m_Money;
 
+            var timer = HasTimeLimit
+                ? (remainingSeconds / 60).ToString("00") + ":" + (remainingSeconds % 60).ToString("00")
+                : "\u221E";
             statusText.text = "Машина " + carNumber + "/" + carsPerShift +
-                              "   " + (remainingSeconds / 60).ToString("00") + ":" +
-                              (remainingSeconds % 60).ToString("00") +
+                              "   " + timer +
                               "   " + FormatRub(m_Money) + " ₽";
         }
 

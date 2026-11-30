@@ -154,6 +154,8 @@ namespace DPS.EditorTools
 
         public static GameObject Save(GameObject root, string path)
         {
+            // Keep license-plate ui_plate_bg framing on rebuild.
+            DPSArtCarPlates.ApplyPlateBacking(root);
             foreach (var r in root.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; }
             return PrefabUtility.SaveAsPrefabAsset(root, path);
         }

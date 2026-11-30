@@ -3,6 +3,14 @@ using UnityEngine;
 
 namespace DPS
 {
+    /// <summary>Shift mode: Calm = fewer violators, patient drivers; Hard = rush hour.</summary>
+    public enum ShiftDifficulty
+    {
+        Calm,
+        Normal,
+        Hard,
+    }
+
     /// <summary>One breathalyzer reading produced for a driver.</summary>
     [Serializable]
     public struct BreathResult
@@ -58,7 +66,12 @@ namespace DPS
         /// shift, together with the plate shown on the wanted board.
         /// </summary>
         public static CarData Create(int index, bool isWantedCar, string wantedPlate, System.Random rng)
+            => Create(index, isWantedCar, wantedPlate, rng, ShiftDifficulty.Normal);
+
+        /// <summary>Same as above with violation/contraband/bribe odds scaled by difficulty.</summary>
+        public static CarData Create(int index, bool isWantedCar, string wantedPlate, System.Random rng, ShiftDifficulty difficulty)
         {
+            var k = difficulty == ShiftDifficulty.Calm ? 0.6 : difficulty == ShiftDifficulty.Hard ? 1.35 : 1.0;
             var data = new CarData
             {
                 plate = isWantedCar && !string.IsNullOrEmpty(wantedPlate) ? wantedPlate : NewPlate(rng),
@@ -70,9 +83,9 @@ namespace DPS
             // is not the wanted one, so "let him pass" is sometimes the right call.
             var mustBeClean = !isWantedCar && index == 1;
 
-            data.isDrunk = !mustBeClean && rng.NextDouble() < 0.45;
-            data.hasContraband = !mustBeClean && !isWantedCar && rng.NextDouble() < 0.35;
-            data.offersBribe = (data.HasViolation || rng.NextDouble() < 0.2) && rng.NextDouble() < 0.5;
+            data.isDrunk = !mustBeClean && rng.NextDouble() < 0.45 * k;
+            data.hasContraband = !mustBeClean && !isWantedCar && rng.NextDouble() < 0.35 * k;
+            data.offersBribe = (data.HasViolation || rng.NextDouble() < 0.2 * k) && rng.NextDouble() < System.Math.Min(0.8, 0.5 * k);
 
             if (data.isWanted)
                 data.crimeDescription = RandomCrime(rng);
@@ -148,6 +161,33 @@ namespace DPS
 
         static string RandomContraband(System.Random rng) => Contraband[rng.Next(Contraband.Length)];
 
+        // Extra excuses from Assets/Art/Text/driver_lines.txt (UTF-8). Kept as real Cyrillic; font covers all glyphs.
+        public static readonly string[] DriverLinesPack =
+        {
+            "Я вроде бы ничего не нарушал",
+            "А что случилось, я тороплюсь вообще то!",
+            "Все в порядке, проверяйте",
+            "Командир, а может ну это самое договоримся",
+            "Да документы есть, желания показывать нет",
+            "Давай быстрее, я опаздываю, я не люблю ждать",
+            "Я не нарушал, просто я немножечко шалю",
+            "Нет, это пиво не моё, я его нашел!",
+            "Начальник, ну очень в туалет хочу, давай побыстрее",
+            "Мне это подкинули, отвечаю, я таким не занимаюсь",
+            "А че тебе слабо раз на раз выйти",
+            "Гвоздя и жезла, товарищ полицейский",
+            "Только пожалуйста, не звоните моей маме",
+            "Братан, это называется челлендж",
+            "Денег нет, ща спою",
+            "Товарищ полицейский, я опаздываю, у меня экзамен в ГАИ",
+            "Я я я здесь не причём, я не в курсе, ребят",
+            "Это прескорбно",
+            "Понять и простить",
+            "Начальника, зачем ругаешься",
+            "Начальника зачем ругаешься 2",
+            "Нашальника гамно",
+        };
+
         static string RandomDriverLine(System.Random rng, CarData data)
         {
             if (data.isDrunk)
@@ -156,7 +196,9 @@ namespace DPS
             if (data.offersBribe)
                 return BribeLines[rng.Next(BribeLines.Length)];
 
-            return DriverLines[rng.Next(DriverLines.Length)];
+            var total = DriverLines.Length + DriverLinesPack.Length;
+            var idx = rng.Next(total);
+            return idx < DriverLines.Length ? DriverLines[idx] : DriverLinesPack[idx - DriverLines.Length];
         }
     }
 }
