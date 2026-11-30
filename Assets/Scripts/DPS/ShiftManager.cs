@@ -39,6 +39,9 @@ namespace DPS
         [Tooltip("Car prefab. Its CarController drives itself once Initialise is called.")]
         [SerializeField] CarController carPrefab;
 
+        [Tooltip("Car variants picked per slot. Empty falls back to Car Prefab; every variant appears at least once per shift.")]
+        public GameObject[] carPrefabs;
+
         [Header("Route")]
         [Tooltip("Lane centre where cars are spawned.")]
         [SerializeField] float laneX = 0.6f;
@@ -118,6 +121,7 @@ namespace DPS
         [SerializeField] AudioClip cashClip;
 
         readonly List<CarData> m_Plan = new List<CarData>();
+        readonly List<CarController> m_PlanPrefabs = new List<CarController>();
         System.Random m_Rng;
         int m_Spawned;
         int m_Handled;
@@ -137,6 +141,12 @@ namespace DPS
         bool m_Running;
         bool m_SummaryShown;
         string m_WantedPlate;
+        string m_WantedCrime;
+        // Wanted car the player let drive past: it returns after m_WantedDelay other cars.
+        CarData m_DeferredWanted;
+        int m_WantedDelay;
+        readonly List<CarController> m_Variants = new List<CarController>();
+        CarController m_LastPrefab;
         Quaternion m_BarrierHome;
         int m_LastStatusSeconds = -1;
         int m_LastStatusCars = -1;
@@ -200,6 +210,9 @@ namespace DPS
 
             m_Rng = new System.Random(seed == 0 ? System.Environment.TickCount : seed);
             m_Plan.Clear();
+            m_DeferredWanted = null;
+            m_WantedDelay = 0;
+            m_LastPrefab = null;
 
             BuildPlan();
 
@@ -252,12 +265,111 @@ namespace DPS
                 : Mathf.Max(0, carsPerShift - 1);
 
             m_WantedPlate = CarData.NewPlate(m_Rng);
+            m_WantedCrime = null;
 
             for (var i = 0; i < carsPerShift; i++)
             {
                 var isWanted = i == wantedIndex;
                 m_Plan.Add(CarData.Create(i, isWanted, m_WantedPlate, m_Rng));
+                if (isWanted)
+                    m_WantedCrime = m_Plan[i].crimeDescription;
             }
+
+            PlanPrefabs();
+        }
+
+        /// <summary>
+        /// Picks a prefab per plan slot. Each valid variant is guaranteed a share of the shift
+        /// (at least one car, two per ten), the rest are random. A missed slot gets a different model.
+        /// </summary>
+        void PlanPrefabs()
+        {
+            m_PlanPrefabs.Clear();
+
+            var variants = m_Variants;
+            variants.Clear();
+            if (carPrefabs != null)
+            {
+                foreach (var go in carPrefabs)
+                {
+                    var c = go != null ? go.GetComponent<CarController>() : null;
+                    if (c != null && !variants.Contains(c))
+                        variants.Add(c);
+                }
+            }
+
+            if (variants.Count == 0)
+            {
+                for (var i = 0; i < m_Plan.Count; i++)
+                    m_PlanPrefabs.Add(carPrefab);
+                return;
+            }
+
+            var guaranteed = Mathf.Max(1, m_Plan.Count / (2 * variants.Count));
+            foreach (var v in variants)
+                for (var i = 0; i < guaranteed && m_PlanPrefabs.Count < m_Plan.Count; i++)
+                    m_PlanPrefabs.Add(v);
+
+            while (m_PlanPrefabs.Count < m_Plan.Count)
+                m_PlanPrefabs.Add(variants[m_Rng.Next(variants.Count)]);
+
+            for (var i = m_PlanPrefabs.Count - 1; i > 0; i--)
+            {
+                var j = m_Rng.Next(i + 1);
+                var tmp = m_PlanPrefabs[i];
+                m_PlanPrefabs[i] = m_PlanPrefabs[j];
+                m_PlanPrefabs[j] = tmp;
+            }
+        }
+
+        /// <summary>
+        /// Final touch before slot <paramref name="i"/> spawns: brings back a missed wanted car once its
+        /// delay has run out (or on the last slot, so it can never be lost), and avoids the same model
+        /// twice in a row by swapping with a later slot or picking another variant.
+        /// </summary>
+        void PrepareSlot(int i)
+        {
+            if (m_DeferredWanted != null)
+            {
+                if (m_WantedDelay <= 0 || i >= m_Plan.Count - 1)
+                {
+                    m_Plan[i] = m_DeferredWanted;
+                    m_DeferredWanted = null;
+                }
+                else
+                {
+                    m_WantedDelay--;
+                }
+            }
+
+            if (m_Variants.Count < 2 || m_PlanPrefabs[i] != m_LastPrefab)
+                return;
+
+            for (var j = i + 1; j < m_PlanPrefabs.Count; j++)
+            {
+                if (m_PlanPrefabs[j] == m_LastPrefab)
+                    continue;
+
+                var tmp = m_PlanPrefabs[i];
+                m_PlanPrefabs[i] = m_PlanPrefabs[j];
+                m_PlanPrefabs[j] = tmp;
+                return;
+            }
+
+            m_PlanPrefabs[i] = PickPrefab(m_LastPrefab);
+        }
+
+        /// <summary>A random variant other than <paramref name="avoid"/> when more than one exists.</summary>
+        CarController PickPrefab(CarController avoid)
+        {
+            if (m_Variants.Count == 0)
+                return carPrefab;
+
+            if (m_Variants.Count == 1)
+                return m_Variants[0];
+
+            var pick = m_Variants[m_Rng.Next(m_Variants.Count - 1)];
+            return pick == avoid ? m_Variants[m_Variants.Count - 1] : pick;
         }
 
         void Subscribe()
@@ -313,7 +425,8 @@ namespace DPS
                     if (m_Spawned >= m_Plan.Count)
                         break;
 
-                    SpawnCar(m_Plan[m_Spawned]);
+                    PrepareSlot(m_Spawned);
+                    SpawnCar(m_Plan[m_Spawned], m_PlanPrefabs[m_Spawned]);
                     m_Spawned++;
                 }
 
@@ -331,9 +444,12 @@ namespace DPS
                 EndShift();
         }
 
-        void SpawnCar(CarData data)
+        void SpawnCar(CarData data, CarController prefab)
         {
-            if (carPrefab == null)
+            if (prefab == null)
+                prefab = carPrefab;
+
+            if (prefab == null)
             {
                 // Without a prefab there is nothing to inspect; count the slot so the shift still
                 // terminates instead of hanging forever.
@@ -348,7 +464,8 @@ namespace DPS
                 rotation = Quaternion.Euler(0f, spawnYaw, 0f),
             };
 
-            var car = Instantiate(carPrefab, pose.position, pose.rotation);
+            var car = Instantiate(prefab, pose.position, pose.rotation);
+            m_LastPrefab = prefab;
             car.name = "Car_" + data.plate;
 
             car.Arrived += OnCarArrived;
@@ -386,8 +503,23 @@ namespace DPS
             car.Missed -= OnCarMissed;
             ActiveCar = null;
 
-            // Re-queue the same plan slot: an unchecked car never counts as handled.
+            // Re-queue the slot (an unchecked car never counts as handled), but with a brand-new
+            // car: fresh data and a different model, so passing traffic never loops one car.
             m_Spawned = Mathf.Max(0, m_Spawned - 1);
+            var missed = car.Data;
+            if (missed != null && missed.isWanted)
+            {
+                // The wanted car comes back after 1-2 other cars instead of immediately.
+                m_DeferredWanted = missed;
+                m_WantedDelay = 1 + m_Rng.Next(2);
+            }
+
+            if (m_Spawned < m_Plan.Count)
+            {
+                m_Plan[m_Spawned] = CarData.Create(m_Spawned, false, m_WantedPlate, m_Rng);
+                m_PlanPrefabs[m_Spawned] = PickPrefab(m_LastPrefab);
+            }
+
             m_NextSpawnTime = Time.time + spawnInterval;
             ShowHint("Пропустили машину! Махните жезлом");
         }
@@ -670,19 +802,7 @@ namespace DPS
                 wantedPlateText.text = string.IsNullOrEmpty(m_WantedPlate) ? "ОРИЕНТИРОВКИ НЕТ" : m_WantedPlate;
 
             if (wantedCrimeText != null)
-            {
-                var crime = "НАРУШЕНИЙ НЕТ";
-                foreach (var car in m_Plan)
-                {
-                    if (!car.isWanted)
-                        continue;
-
-                    crime = car.crimeDescription;
-                    break;
-                }
-
-                wantedCrimeText.text = crime;
-            }
+                wantedCrimeText.text = string.IsNullOrEmpty(m_WantedCrime) ? "НАРУШЕНИЙ НЕТ" : m_WantedCrime;
         }
 
         void UpdateStatus()

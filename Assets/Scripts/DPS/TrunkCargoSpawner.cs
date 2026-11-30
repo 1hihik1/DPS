@@ -18,6 +18,8 @@ namespace DPS
         [Tooltip("Grabbable crate with an XRGrabInteractable, Rigidbody and a TMP label in its children.")]
         [SerializeField] GameObject cargoPrefab;
 
+        [Tooltip("Optional dedicated contraband model (Rigidbody + XRGrabInteractable). Falls back to a tinted cargo crate.")]
+        [SerializeField] GameObject contrabandPrefab;
         [SerializeField] Transform[] cargoPoints;
         [SerializeField] Transform contrabandPoint;
 
@@ -75,7 +77,18 @@ namespace DPS
             }
 
             if (data != null && data.hasContraband && contrabandPoint != null)
-                Spawn(contrabandPoint, data.contrabandLabel, contrabandColor, true);
+            {
+                if (contrabandPrefab != null)
+                {
+                    var gun = Instantiate(contrabandPrefab, contrabandPoint.position, contrabandPoint.rotation);
+                    gun.name = "Cargo_Contraband";
+                    m_Spawned.Add(gun);
+                }
+                else
+                {
+                    Spawn(contrabandPoint, data.contrabandLabel, contrabandColor, true);
+                }
+            }
         }
 
         void Spawn(Transform point, string label, Color color, bool contraband)

@@ -43,6 +43,12 @@ namespace DPS.EditorTools
             var cargo = BuildCargoPrefab();
             var car = BuildCarPrefab(cash, cargo);
             BuildScene(car);
+            // The fbx cars are cloned from the freshly rebuilt CarPrefab (kept only as their template);
+            // ShiftManager spawns just [VAZ, VAZ06, Niva], with VAZ as the fallback carPrefab.
+            DPSVazCarBuilder.BuildPrefab();
+            DPSVaz06CarBuilder.BuildPrefab();
+            DPSNivaCarBuilder.BuildPrefab();
+            DPSCarKit.WireFleet();
             EnsureBuildSceneFirst();
 
             AssetDatabase.SaveAssets();
