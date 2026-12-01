@@ -602,7 +602,8 @@ namespace DPS
             m_Money += value;
             ActiveCar.MarkBribeTaken();
 
-            SimpleAudioSynth.Play(audioSource, cashClip, SynthSound.Cash, 0.8f);
+            SimpleAudioSynth.Play(audioSource, cashClip, SfxNames.Bribe, 0.8f);
+            VoiceLinePlayer.Play(VoiceLinePlayer.BribeAccept, ActiveCar.transform.position);
             UpdateStatus();
         }
 
@@ -653,15 +654,19 @@ namespace DPS
             if (release && !violation)
                 m_CleanReleased++;
 
+            // Played before Impound() so the car position is still valid.
+            VoiceLinePlayer.Play(release ? VoiceLinePlayer.Allow : VoiceLinePlayer.Detain, car.transform.position);
+
             if (release)
             {
+                SimpleAudioSynth.Play(audioSource, null, SfxNames.Allow, 0.8f);
                 StartCoroutine(ReleaseWithBarrier(car));
             }
             else
             {
                 // Detained cars are impounded behind the barrier, so give the player the siren
                 // cue and let it drive off camera rather than blinking out of existence.
-                SimpleAudioSynth.Play(audioSource, sirenClip, SynthSound.Siren, 0.7f);
+                SimpleAudioSynth.Play(audioSource, sirenClip, SfxNames.Detain, 0.7f);
                 m_Detained++;
                 FlashBeacon();
                 car.Impound();

@@ -103,6 +103,7 @@ GameObject:
   - component: {fileID: 1414233560172965304}
   - component: {fileID: 8965977609718695505}
   - component: {fileID: 5349713400929807724}
+  - component: {fileID: 5775787876568934629}
   m_Layer: 0
   m_Name: ContrabandGun
   m_TagString: Untagged
@@ -305,3 +306,16 @@ MonoBehaviour:
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
   m_MaxAngularVelocityDelta: 20
+--- !u!114 &5775787876568934629
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2514682044559140351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84cab64fba3c9bc42b006394cefa06ad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DPS.NearOnlyGrabFilter
+  maxDistance: 0.3

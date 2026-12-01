@@ -92,7 +92,7 @@ namespace DPS
 
         void OnGrabbed(UnityEngine.XR.Interaction.Toolkit.SelectEnterEventArgs args)
         {
-            SimpleAudioSynth.Play(audioSource, pickupClip, SynthSound.Cash, 0.65f);
+            SimpleAudioSynth.Play(audioSource, pickupClip, SfxNames.CashPickup, 0.65f);
         }
 
         /// <summary>Marks this bundle as banked and removes it from the world.</summary>

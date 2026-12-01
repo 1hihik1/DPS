@@ -157,7 +157,7 @@ namespace DPS
             m_LastSignalTime = Time.time;
             m_ZoneDwellTime = 0f;
 
-            SimpleAudioSynth.Play(audioSource, whistleClip, SynthSound.Whistle, whistleVolume);
+            SimpleAudioSynth.Play(audioSource, whistleClip, SfxNames.Whistle, whistleVolume);
             Signalled?.Invoke();
         }
     }

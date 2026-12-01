@@ -145,7 +145,7 @@ namespace DPS
                 return;
 
             m_LastPressTime = Time.unscaledTime;
-            SimpleAudioSynth.Play(audioSource, clickClip, SynthSound.Click, clickVolume);
+            SimpleAudioSynth.Play(audioSource, clickClip, SfxNames.ButtonClick, clickVolume);
 
             if (!m_Animating)
                 StartCoroutine(PressRoutine());

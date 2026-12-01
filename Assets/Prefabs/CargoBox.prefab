@@ -374,6 +374,7 @@ GameObject:
   - component: {fileID: 3245650551339828560}
   - component: {fileID: 1014278781143540925}
   - component: {fileID: 1033579285062899132}
+  - component: {fileID: 6558923403132278367}
   m_Layer: 0
   m_Name: CargoBox
   m_TagString: Untagged
@@ -578,6 +579,19 @@ MonoBehaviour:
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
   m_MaxAngularVelocityDelta: 20
+--- !u!114 &6558923403132278367
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1923155058957793913}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84cab64fba3c9bc42b006394cefa06ad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DPS.NearOnlyGrabFilter
+  maxDistance: 0.3
 --- !u!1 &2337315588462783384
 GameObject:
   m_ObjectHideFlags: 0

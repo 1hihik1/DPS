@@ -20,6 +20,14 @@ namespace DPS
 
         [Tooltip("Optional dedicated contraband model (Rigidbody + XRGrabInteractable). Falls back to a tinted cargo crate.")]
         [SerializeField] GameObject contrabandPrefab;
+
+        [Tooltip("Contraband models picked at random (together with the red crate) when the car smuggles something.")]
+        [SerializeField] GameObject[] contrabandPrefabs;
+
+        [Tooltip("Adds the classic red crate as one more equally likely contraband option.")]
+        [SerializeField] bool includeContrabandCrate = true;
+        [SerializeField] string contrabandCrateLabel = "\u0420\u0423\u0427\u041D\u041E\u0419 \u041C\u0415\u0414\u0412\u0415\u0414\u042C";
+
         [SerializeField] Transform[] cargoPoints;
         [SerializeField] Transform contrabandPoint;
 
@@ -78,20 +86,42 @@ namespace DPS
 
             if (data != null && data.hasContraband && contrabandPoint != null)
             {
-                if (contrabandPrefab != null)
+                var pool = new List<GameObject>();
+                if (contrabandPrefabs != null)
                 {
-                    var gun = Instantiate(contrabandPrefab, contrabandPoint.position, contrabandPoint.rotation);
-                    gun.name = "Cargo_Contraband";
-                    m_Spawned.Add(gun);
+                    foreach (var p in contrabandPrefabs)
+                        if (p != null && !pool.Contains(p))
+                            pool.Add(p);
+                }
+                if (contrabandPrefab != null && !pool.Contains(contrabandPrefab))
+                    pool.Add(contrabandPrefab);
+
+                // Index == pool.Count selects the red crate.
+                var options = pool.Count + (includeContrabandCrate || pool.Count == 0 ? 1 : 0);
+                var pick = Random.Range(0, options);
+
+                if (pick < pool.Count)
+                {
+                    var item = Instantiate(pool[pick], contrabandPoint.position, contrabandPoint.rotation);
+                    item.name = "Cargo_Contraband";
+                    EnsureNearOnly(item);
+                    m_Spawned.Add(item);
                 }
                 else
                 {
-                    Spawn(contrabandPoint, data.contrabandLabel, contrabandColor, true);
+                    var label = includeContrabandCrate && !string.IsNullOrEmpty(contrabandCrateLabel) ? contrabandCrateLabel : data.contrabandLabel;
+                    EnsureNearOnly(Spawn(contrabandPoint, label, contrabandColor, true));
                 }
             }
         }
 
-        void Spawn(Transform point, string label, Color color, bool contraband)
+        static void EnsureNearOnly(GameObject go)
+        {
+            if (go != null && go.GetComponent<NearOnlyGrabFilter>() == null)
+                go.AddComponent<NearOnlyGrabFilter>();
+        }
+
+        GameObject Spawn(Transform point, string label, Color color, bool contraband)
         {
             var go = Instantiate(cargoPrefab, point.position, point.rotation);
             go.name = contraband ? "Cargo_Contraband" : "Cargo_" + label;
@@ -120,6 +150,7 @@ namespace DPS
                 go.transform.localScale *= 1.15f;
 
             m_Spawned.Add(go);
+            return go;
         }
 
         /// <summary>Destroys every spawned crate, releasing any hand that still holds one.</summary>

@@ -73,7 +73,7 @@ namespace DPS
             var amount = bundle.Amount;
             bundle.Consume();
 
-            SimpleAudioSynth.Play(audioSource, collectClip, SynthSound.Cash, collectVolume);
+            SimpleAudioSynth.Play(audioSource, collectClip, SfxNames.CashCollect, collectVolume);
             Collected?.Invoke(amount);
 
             StopAllCoroutines();

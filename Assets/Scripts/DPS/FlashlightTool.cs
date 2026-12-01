@@ -86,7 +86,7 @@ namespace DPS
             if (flickerOnGrab)
                 StartCoroutine(Flicker());
 
-            SimpleAudioSynth.Play(audioSource, toggleClip, SynthSound.Click, 0.5f);
+            SimpleAudioSynth.Play(audioSource, toggleClip, SfxNames.FlashlightClick, 0.5f);
         }
 
         void OnReleased(UnityEngine.XR.Interaction.Toolkit.SelectExitEventArgs args)

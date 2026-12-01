@@ -94,7 +94,7 @@ namespace DPS
 
             m_IsOpen = true;
 
-            SimpleAudioSynth.Play(audioSource, openClip, SynthSound.Click, 0.8f, 0.7f);
+            SimpleAudioSynth.Play(audioSource, openClip, SfxNames.TrunkOpen, 0.8f);
             Opened?.Invoke();
 
             if (m_Anim != null)

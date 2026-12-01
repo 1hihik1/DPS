@@ -5068,6 +5068,13 @@ MonoBehaviour:
   trunk: {fileID: 8117931364156645119}
   cargoPrefab: {fileID: 1923155058957793913, guid: fdd81b65d73133d4e96c3bdd62f26232, type: 3}
   contrabandPrefab: {fileID: 2514682044559140351, guid: 5711c6f655fb790498037cf9e2f5309b, type: 3}
+  contrabandPrefabs:
+  - {fileID: 2514682044559140351, guid: 5711c6f655fb790498037cf9e2f5309b, type: 3}
+  - {fileID: 6882100221267700983, guid: 2c0a2b820239a36499e9f29c676d1e1f, type: 3}
+  - {fileID: 3633584515966718960, guid: f73d2a2dc41197f45842522826510c4a, type: 3}
+  - {fileID: 2497981635135467459, guid: bf4106b360bc648439390fcdd98a2b21, type: 3}
+  includeContrabandCrate: 1
+  contrabandCrateLabel: "\u0420\u0423\u0427\u041D\u041E\u0419 \u041C\u0415\u0414\u0412\u0415\u0414\u042C"
   cargoPoints:
   - {fileID: 2332517563001146069}
   - {fileID: 7715309847168727928}

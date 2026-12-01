@@ -107,6 +107,7 @@ namespace DPS
         bool m_BribeTaken;
         bool m_InspectionDone;
         bool m_WindowOpen;
+        bool m_ContrabandVoicePlayed;
         CashBundle m_Cash;
 
         public CarData Data { get; private set; }
@@ -153,6 +154,9 @@ namespace DPS
                 windowClosedLocalPos = driverWindow.localPosition;
 
             HideBubble();
+
+            if (trunk != null)
+                trunk.Opened += OnTrunkOpened;
         }
 
         /// <summary>Sets up the car for one shift slot and starts it moving.</summary>
@@ -165,6 +169,7 @@ namespace DPS
             m_BribeTaken = false;
             m_InspectionDone = false;
             m_WindowOpen = false;
+            m_ContrabandVoicePlayed = false;
 
             transform.position = spawn.position;
             transform.rotation = spawn.rotation;
@@ -183,9 +188,10 @@ namespace DPS
             if (driverWindow != null)
                 driverWindow.localPosition = windowClosedLocalPos;
 
-            if (engineClip != null && audioSource != null)
+            var engine = SimpleAudioSynth.Resolve(SfxNames.Engine, engineClip);
+            if (engine != null && audioSource != null)
             {
-                audioSource.clip = engineClip;
+                audioSource.clip = engine;
                 audioSource.loop = true;
                 audioSource.volume = 0.35f;
                 audioSource.Play();
@@ -245,12 +251,9 @@ namespace DPS
             if (contrabandText != null)
                 contrabandText.text = Data.contrabandLabel;
 
+            // Fallback only: when a voice line plays, the subtitle is replaced with the spoken phrase.
             if (dialogueText != null)
-            {
-                dialogueText.text = Data.offersBribe
-                    ? "\u041A\u043E\u043C\u0430\u043D\u0434\u0438\u0440, \u0434\u0430\u0432\u0430\u0439 \u0434\u043E\u0433\u043E\u0432\u043E\u0440\u0438\u043C\u0441\u044F..."
-                    : Data.driverLine;
-            }
+                dialogueText.text = Data.driverLine;
         }
 
         void Update()
@@ -338,19 +341,72 @@ namespace DPS
             OpenWindow();
             ShowBubble();
 
-            if (Data != null && Data.offersBribe)
-                SpawnBribe();
+            var bribeNow = Data != null && Data.offersBribe;
+            if (bribeNow)
+                SpawnBribe(announce: false);
 
+            PlayArrivalVoice(bribeNow);
             Arrived?.Invoke(this);
         }
 
+        /// <summary>Exactly one arrival line: bribe offer, then drunk, then sober. Subtitle = spoken phrase.</summary>
+        void PlayArrivalVoice(bool bribeNow)
+        {
+            var pos = VoicePosition;
+            UnityEngine.AudioClip clip;
+            if (bribeNow && VoiceLinePlayer.HasClips(VoiceLinePlayer.BribeOffer))
+                clip = VoiceLinePlayer.Play(VoiceLinePlayer.BribeOffer, pos);
+            else if (Data != null && Data.isDrunk && VoiceLinePlayer.HasClips(VoiceLinePlayer.StopDrunk))
+                clip = VoiceLinePlayer.Play(VoiceLinePlayer.StopDrunk, pos);
+            else
+                clip = VoiceLinePlayer.Play(VoiceLinePlayer.StopSober, pos);
+
+            SetSubtitle(clip);
+        }
+
+        void SetSubtitle(UnityEngine.AudioClip clip)
+        {
+            if (clip == null || dialogueText == null)
+                return; // no voice: keep the CarData.driverLine fallback text
+
+            dialogueText.text = VoiceLinePlayer.ClipLabel(clip);
+        }
+
+        Vector3 VoicePosition => driverWindow != null ? driverWindow.position : transform.position;
+
+        void OnTrunkOpened()
+        {
+            if (m_ContrabandVoicePlayed || Data == null || !Data.hasContraband)
+                return;
+
+            m_ContrabandVoicePlayed = true;
+            SetSubtitle(VoiceLinePlayer.Play(VoiceLinePlayer.TrunkContraband, VoicePosition));
+        }
+
+        // Impatient can't come sooner than this base time after the stop, regardless of serialized
+        // patienceSeconds; shift difficulty (PatienceScale) still scales it.
+        const float kMinPatienceSeconds = 12f;
+
         void UpdateWaiting()
         {
-            if (m_Honked || Time.time - m_WaitStartedAt < patienceSeconds * PatienceScale)
+            if (m_Honked)
+                return;
+
+            // Never stack on active speech and never lose the line: while any voice plays,
+            // patience restarts. It counts silence after the main phrase, not time since the stop.
+            if (VoiceLinePlayer.IsPlaying)
+            {
+                m_WaitStartedAt = Time.time;
+                return;
+            }
+
+            if (Time.time - m_WaitStartedAt < Mathf.Max(patienceSeconds, kMinPatienceSeconds) * PatienceScale)
                 return;
 
             m_Honked = true;
-            SimpleAudioSynth.Play(audioSource, hornClip, SynthSound.BeepRed, 0.5f, 0.6f);
+            SimpleAudioSynth.Play(audioSource, hornClip, SfxNames.Honk, 0.5f);
+            // interrupt=false never cuts off active speech; subtitle follows only when it plays.
+            SetSubtitle(VoiceLinePlayer.Play(VoiceLinePlayer.Impatient, VoicePosition, interrupt: false));
         }
 
         void UpdateLeaving()
@@ -421,7 +477,11 @@ namespace DPS
 
         // ---------------------------------------------------------------- bribe
 
-        void SpawnBribe()
+        /// <param name="announce">
+        /// Plays Bribe_Offer when the cash appears. False on the arrival frame, where the arrival
+        /// line already covers the offer.
+        /// </param>
+        void SpawnBribe(bool announce = true)
         {
             if (cashPrefab == null || cashSpawn == null)
                 return;
@@ -430,6 +490,9 @@ namespace DPS
             bundle.Configure(5000);
             bundle.name = "CashBundle";
             m_Cash = bundle;
+
+            if (announce)
+                SetSubtitle(VoiceLinePlayer.Play(VoiceLinePlayer.BribeOffer, VoicePosition));
         }
 
         /// <summary>An offer nobody banked leaves with the driver instead of hanging in the air.</summary>
@@ -452,6 +515,9 @@ namespace DPS
 
         void OnDestroy()
         {
+            if (trunk != null)
+                trunk.Opened -= OnTrunkOpened;
+
             RetractBribe();
             ClearCargo();
         }

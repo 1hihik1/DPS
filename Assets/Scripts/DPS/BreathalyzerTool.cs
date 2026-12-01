@@ -112,12 +112,12 @@ namespace DPS
             if (result.isDrunk)
             {
                 SetLed(redColor);
-                SimpleAudioSynth.Play(audioSource, redClip, SynthSound.BeepRed, beepVolume);
+                SimpleAudioSynth.Play(audioSource, redClip, SfxNames.BeepDrunk, beepVolume);
             }
             else
             {
                 SetLed(greenColor);
-                SimpleAudioSynth.Play(audioSource, greenClip, SynthSound.BeepGreen, beepVolume);
+                SimpleAudioSynth.Play(audioSource, greenClip, SfxNames.BeepClean, beepVolume);
             }
 
             car.OnInspectedWithTool();
