@@ -1798,6 +1798,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4088571515561388536}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2192375728406565958
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4952448205724730770}
+  m_Layer: 0
+  m_Name: PassportSpawn
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4952448205724730770
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2192375728406565958}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.74314487, z: 0, w: 0.66913056}
+  m_LocalPosition: {x: -0.9498517, y: 1.09, z: -0.193}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7497941225827097078}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2195529059409493786
 GameObject:
   m_ObjectHideFlags: 0
@@ -2713,7 +2744,7 @@ Transform:
   m_GameObject: {fileID: 3393041340799411224}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -0.9498517, y: 1.0038301, z: 0.07097596}
+  m_LocalPosition: {x: -0.9498517, y: 1.0038301, z: 0.117}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -5781,6 +5812,7 @@ Transform:
   - {fileID: 5193593134377161331}
   - {fileID: 4582938667292133100}
   - {fileID: 4951901876053183792}
+  - {fileID: 4952448205724730770}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &7900481886673525837
@@ -5979,7 +6011,7 @@ MonoBehaviour:
   engineClip: {fileID: 0}
   cashPrefab: {fileID: 332616927468340315, guid: 3297c365837517e47ab17c27b387942a, type: 3}
   passportPrefab: {fileID: 4712136451035306135, guid: 3ad2b32b7041b464ba66bbde50ff5ac6, type: 3}
-  passportSpawn: {fileID: 0}
+  passportSpawn: {fileID: 4952448205724730770}
   patienceSeconds: 8
 --- !u!114 &190012504469427323
 MonoBehaviour:

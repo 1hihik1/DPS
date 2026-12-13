@@ -51,6 +51,10 @@ namespace DPS
         /// <summary>Owner as printed on the passport spread: «Фамилия Имя Отчество».</summary>
         public string passportFullName = "Иванов Иван Иванович";
         public string passportBirthDate = "01.01.1990";
+
+        /// <summary>Issue date printed on the «Дата регистрации» line of the facing page.</summary>
+        public string passportIssueDate = "12.04.2021";
+
         public string passportExpiryDate = "01.01.2030";
         public string passportCity = "Саратов";
 
@@ -66,9 +70,6 @@ namespace DPS
         public string PassportSurname => PassportPart(0);
         public string PassportGivenName => PassportPart(1);
         public string PassportPatronymic => PassportPart(2);
-
-        /// <summary>Bold «ФИО» line of the second page, matching the style of the wanted posters.</summary>
-        public string PassportFullNameUpper => (passportFullName ?? string.Empty).ToUpperInvariant();
 
         string PassportPart(int index)
         {
@@ -188,6 +189,15 @@ namespace DPS
         /// </summary>
         void AssignPassport(System.Random rng, string wantedSurname)
         {
+            AssignPassportFields(rng, wantedSurname);
+
+            // A booklet is valid for ten years, so the issue date is always computable from the
+            // expiry. That keeps the two printed dates consistent even on the absurd forgeries.
+            passportIssueDate = TenYearsBefore(passportExpiryDate);
+        }
+
+        void AssignPassportFields(System.Random rng, string wantedSurname)
+        {
             var wantedIndex = System.Array.IndexOf(WantedSurnames, wantedSurname);
             if (wantedIndex < 0)
                 wantedIndex = rng.Next(WantedSurnames.Length);
@@ -256,6 +266,19 @@ namespace DPS
             var year = 10 + rng.Next(24);
             var number = rng.Next(100000, 999999);
             return region.ToString("00") + " " + year.ToString("00") + " \u2116 " + number;
+        }
+
+        /// <summary>Same day and month, ten years earlier: the issue date implied by the expiry.</summary>
+        static string TenYearsBefore(string date)
+        {
+            System.DateTime parsed;
+            if (!System.DateTime.TryParseExact(date, "dd.MM.yyyy",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out parsed))
+                return date;
+
+            var issued = parsed.AddYears(-10);
+            return issued.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>A plausible <c>dd.MM.yyyy</c> inside the given year span.</summary>

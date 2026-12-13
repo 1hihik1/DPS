@@ -18,10 +18,14 @@ namespace DPS
 
         [Header("Printed fields")]
         [SerializeField] TMP_Text seriesText;
-        [SerializeField] TMP_Text fullNameText;
-        [SerializeField] TMP_Text birthText;
-        [SerializeField] TMP_Text expiryText;
+        [SerializeField] TMP_Text surnameText;
+        [SerializeField] TMP_Text firstNameText;
+        [SerializeField] TMP_Text patronymicText;
+        [SerializeField] TMP_Text birthDateText;
+        [SerializeField] TMP_Text birthPlaceText;
         [SerializeField] TMP_Text cityText;
+        [SerializeField] TMP_Text issuedText;
+        [SerializeField] TMP_Text expiryText;
 
         Rigidbody m_Body;
         bool m_Consumed;
@@ -76,17 +80,21 @@ namespace DPS
             m_Body.useGravity = true;
         }
 
-        /// <summary>Prints one driver's data into the spread.</summary>
+        /// <summary>Prints one driver's data into the spread, one value per printed line.</summary>
         public void Configure(CarData data)
         {
             if (data == null)
                 return;
 
             Set(seriesText, data.passportSeries);
-            Set(fullNameText, data.PassportFullNameUpper);
-            Set(birthText, "ДАТА РОЖД.: " + data.passportBirthDate);
-            Set(expiryText, "ГОДЕН ДО\n" + data.passportExpiryDate);
-            Set(cityText, "ПРОПИСКА: " + data.passportCity);
+            Set(surnameText, data.PassportSurname);
+            Set(firstNameText, data.PassportGivenName);
+            Set(patronymicText, data.PassportPatronymic);
+            Set(birthDateText, data.passportBirthDate);
+            Set(birthPlaceText, data.passportCity);
+            Set(cityText, data.passportCity);
+            Set(issuedText, data.passportIssueDate);
+            Set(expiryText, "ГОДЕН ДО " + data.passportExpiryDate);
         }
 
         static void Set(TMP_Text label, string value)

@@ -29,7 +29,7 @@ namespace DPS.EditorTools
         const float SheetZ = -PageBlockT * 0.5f - 0.0002f;
         const float LabelZ = SheetZ - 0.0012f;
 
-        static readonly Color Ink = new Color(0.15f, 0.12f, 0.11f);
+        static readonly Color Ink = new Color32(0x12, 0x16, 0x22, 0xFF);
 
         // Texture is 1024 x 512 pixels and maps 1:1 onto PageW x PageH.
         static float Lx(float px) => -PageW * 0.5f + px * (PageW / 1024f);
@@ -94,10 +94,14 @@ namespace DPS.EditorTools
                 var so = new SerializedObject(item);
                 so.FindProperty("grabInteractable").objectReferenceValue = grab;
                 so.FindProperty("seriesText").objectReferenceValue = Child<TMP_Text>(root.transform, "SeriesText");
-                so.FindProperty("fullNameText").objectReferenceValue = Child<TMP_Text>(root.transform, "FullNameText");
-                so.FindProperty("birthText").objectReferenceValue = Child<TMP_Text>(root.transform, "BirthText");
-                so.FindProperty("expiryText").objectReferenceValue = Child<TMP_Text>(root.transform, "ExpiryText");
+                so.FindProperty("surnameText").objectReferenceValue = Child<TMP_Text>(root.transform, "SurnameText");
+                so.FindProperty("firstNameText").objectReferenceValue = Child<TMP_Text>(root.transform, "FirstNameText");
+                so.FindProperty("patronymicText").objectReferenceValue = Child<TMP_Text>(root.transform, "PatronymicText");
+                so.FindProperty("birthDateText").objectReferenceValue = Child<TMP_Text>(root.transform, "BirthDateText");
+                so.FindProperty("birthPlaceText").objectReferenceValue = Child<TMP_Text>(root.transform, "BirthPlaceText");
                 so.FindProperty("cityText").objectReferenceValue = Child<TMP_Text>(root.transform, "CityText");
+                so.FindProperty("issuedText").objectReferenceValue = Child<TMP_Text>(root.transform, "IssuedText");
+                so.FindProperty("expiryText").objectReferenceValue = Child<TMP_Text>(root.transform, "ExpiryText");
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 foreach (var t in root.GetComponentsInChildren<Transform>(true))
@@ -141,24 +145,27 @@ namespace DPS.EditorTools
         {
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
 
-            // Left page: series and number, in the blank strip under «ПАСПОРТ», left of the roundel
-            // (which starts at x 415) and above the printed rule at td 163. Verified ink-free:
-            // x 262..405, td 100..124.
-            Field(parent, font, "SeriesText", 260f, 100f, 406f, 125f, TextAlignmentOptions.Left);
+            // Left page. Every value is placed in the blank band between its printed label and the
+            // rule the form expects to be written on, so the spread reads like a filled-in booklet
+            // instead of a caption block dropped on the page. Bands are measured from the texture.
+            Field(parent, font, "SeriesText", 196f, 99f, 410f, 126f, TextAlignmentOptions.Left, false);
+            Field(parent, font, "SurnameText", 272f, 138f, 498f, 161f, TextAlignmentOptions.Left, true);
+            Field(parent, font, "FirstNameText", 272f, 197f, 498f, 219f, TextAlignmentOptions.Left, true);
+            Field(parent, font, "PatronymicText", 272f, 252f, 498f, 277f, TextAlignmentOptions.Left, true);
 
-            // Right page below the registration box, over the faint watermark only. The bands are
-            // measured clear of the printed box (bottom rule td 268) and of the «12» roundel, whose
-            // ink starts at td 429, so the whole column ends at td 424.
-            var name = Field(parent, font, "FullNameText", 592f, 266f, 982f, 306f, TextAlignmentOptions.Center);
-            name.fontStyle = FontStyles.Bold;
+            // «Дата рождения» owns the right half of the Пол row.
+            Field(parent, font, "BirthDateText", 372f, 312f, 498f, 332f, TextAlignmentOptions.Left, false);
+            Field(parent, font, "BirthPlaceText", 272f, 365f, 498f, 384f, TextAlignmentOptions.Left, true);
 
-            Field(parent, font, "BirthText", 592f, 312f, 982f, 332f, TextAlignmentOptions.Center);
-            Field(parent, font, "CityText", 592f, 338f, 982f, 358f, TextAlignmentOptions.Center);
+            // Facing page: the registration block has ruled slots of its own. The title and the city
+            // are centred on the same axis, the way the printed form lays them out.
+            Field(parent, font, "CityText", 590f, 113f, 968f, 136f, TextAlignmentOptions.Center, true);
+            Field(parent, font, "IssuedText", 766f, 172f, 952f, 189f, TextAlignmentOptions.Left, false);
 
-            // «Годен до» is one line across the full page width and the tallest thing on the spread:
-            // the expiry has to be readable at arm's length in VR, without lifting the booklet to
-            // the eye. Width, not height, is what caps it.
-            Field(parent, font, "ExpiryText", 592f, 366f, 982f, 424f, TextAlignmentOptions.Center);
+            // Below the block the page is watermark only, so «Годен до» gets the whole quarter page.
+            // Width, not height, is what caps it here: this is the one field the player must read at
+            // arm's length in VR without lifting the booklet to the eye.
+            Field(parent, font, "ExpiryText", 590f, 278f, 946f, 420f, TextAlignmentOptions.Center, true);
         }
 
         // -------------------------------------------------------------- helpers
@@ -169,7 +176,8 @@ namespace DPS.EditorTools
         /// RectTransform only clips it, so a band in metres would give sub-pixel glyphs.
         /// </summary>
         static TextMeshPro Field(Transform parent, TMP_FontAsset font, string name,
-                                 float px0, float td0, float px1, float td1, TextAlignmentOptions align)
+                                 float px0, float td0, float px1, float td1, TextAlignmentOptions align,
+                                 bool bold)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
@@ -188,11 +196,16 @@ namespace DPS.EditorTools
             tmp.text = string.Empty;
             tmp.color = Ink;
             tmp.alignment = align;
+            if (bold)
+                tmp.fontStyle = FontStyles.Bold;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.overflowMode = TextOverflowModes.Overflow;
             tmp.enableAutoSizing = true;
+            // Bands are about one printed line tall, so the glyphs have to shrink to the width more
+            // often than to the height. font_sizeMin is the width-fitting limit; cap it well below
+            // the band height so the smallest result still reads at arm's length.
             tmp.fontSizeMax = AutoSize(rect.sizeDelta.y);
-            tmp.fontSizeMin = tmp.fontSizeMax * 0.45f;
+            tmp.fontSizeMin = Mathf.Max(0.012f, tmp.fontSizeMax * 0.30f);
 
             var r = go.GetComponent<MeshRenderer>();
             r.shadowCastingMode = ShadowCastingMode.Off;
