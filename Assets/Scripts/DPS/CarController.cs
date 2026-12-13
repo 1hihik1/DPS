@@ -94,6 +94,13 @@ namespace DPS
         [Header("Bribe")]
         [SerializeField] CashBundle cashPrefab;
 
+        [Header("Passport")]
+        [Tooltip("Booklet handed through the driver's window; data comes from CarData.")]
+        [SerializeField] PassportItem passportPrefab;
+
+        [Tooltip("Where the passport appears. Falls back to cashSpawn + 0.25 m along +Z.")]
+        [SerializeField] Transform passportSpawn;
+
         [Header("Behaviour")]
         [Tooltip("Seconds to wait at the line before the player is nudged with a horn.")]
         [SerializeField] float patienceSeconds = 8f;
@@ -109,6 +116,7 @@ namespace DPS
         bool m_WindowOpen;
         bool m_ContrabandVoicePlayed;
         CashBundle m_Cash;
+        PassportItem m_Passport;
 
         public CarData Data { get; private set; }
         public CarState State => m_State;
@@ -345,6 +353,8 @@ namespace DPS
             if (bribeNow)
                 SpawnBribe(announce: false);
 
+            SpawnPassport();
+
             PlayArrivalVoice(bribeNow);
             Arrived?.Invoke(this);
         }
@@ -513,12 +523,67 @@ namespace DPS
                 spawner.Clear();
         }
 
+        // ------------------------------------------------------------- passport
+
+        /// <summary>Where the booklet appears: the tuned anchor, or the bribe spot pushed toward the driver.</summary>
+        bool TryGetPassportPose(out Vector3 position, out Quaternion rotation)
+        {
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+
+            if (passportSpawn != null)
+            {
+                position = passportSpawn.position;
+                rotation = passportSpawn.rotation;
+                return true;
+            }
+
+            if (cashSpawn == null)
+                return false;
+
+            // Next to the bribe, one quarter metre further along the car so the two props do not
+            // spawn inside each other; the parent's forward is the car's own +Z.
+            var forward = cashSpawn.parent != null ? cashSpawn.parent.forward : cashSpawn.forward;
+            position = cashSpawn.position + forward * 0.25f;
+            rotation = cashSpawn.rotation;
+            return true;
+        }
+
+        void SpawnPassport()
+        {
+            if (passportPrefab == null || Data == null)
+                return;
+
+            Vector3 position;
+            Quaternion rotation;
+            if (!TryGetPassportPose(out position, out rotation))
+                return;
+
+            var passport = Instantiate(passportPrefab, position, rotation);
+            passport.name = "Passport";
+            passport.Configure(Data);
+            m_Passport = passport;
+        }
+
+        /// <summary>
+        /// The document leaves with the driver: a booklet left in the player's hand after the
+        /// decision would still be readable and could be mistaken for the next car's.
+        /// </summary>
+        void RetractPassport()
+        {
+            if (m_Passport != null && m_Passport.CanBeInspected)
+                m_Passport.Consume();
+
+            m_Passport = null;
+        }
+
         void OnDestroy()
         {
             if (trunk != null)
                 trunk.Opened -= OnTrunkOpened;
 
             RetractBribe();
+            RetractPassport();
             ClearCargo();
         }
 
@@ -547,6 +612,7 @@ namespace DPS
 
             HideBubble();
             RetractBribe();
+            RetractPassport();
             ClearCargo();
 
             if (trunk != null && trunk.IsOpen)
@@ -563,6 +629,8 @@ namespace DPS
         public void Impound()
         {
             m_State = CarState.Done;
+            // The passport is a root object of its own, so destroying the car would leave it behind.
+            RetractPassport();
             RetractBribe();
             ClearCargo();
 

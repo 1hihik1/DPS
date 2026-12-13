@@ -164,6 +164,9 @@ namespace DPS
         bool m_SummaryShown;
         string m_WantedPlate;
         string m_WantedCrime;
+        // Poster picked once per shift so the passport of a fake document can name its suspect.
+        int m_PosterIndex = -1;
+        string m_WantedSurname;
         // Wanted car the player let drive past: it returns after m_WantedDelay other cars.
         CarData m_DeferredWanted;
         int m_WantedDelay;
@@ -311,6 +314,8 @@ namespace DPS
         /// </summary>
         void BuildPlan()
         {
+            PickWantedPoster();
+
             var wantedIndex = carsPerShift >= 3
                 ? 2 + m_Rng.Next(carsPerShift - 2)
                 : Mathf.Max(0, carsPerShift - 1);
@@ -321,12 +326,27 @@ namespace DPS
             for (var i = 0; i < carsPerShift; i++)
             {
                 var isWanted = i == wantedIndex;
-                m_Plan.Add(CarData.Create(i, isWanted, m_WantedPlate, m_Rng, difficulty));
+                m_Plan.Add(CarData.Create(i, isWanted, m_WantedPlate, m_Rng, difficulty, m_WantedSurname));
                 if (isWanted)
                     m_WantedCrime = m_Plan[i].crimeDescription;
             }
 
             PlanPrefabs();
+        }
+
+        /// <summary>
+        /// Chooses the wanted poster for this shift up front, before any car is generated, because
+        /// the passport of the forged document case has to name the man the board is hunting.
+        /// </summary>
+        void PickWantedPoster()
+        {
+            m_PosterIndex = wantedPosters != null && wantedPosters.Length > 0 && m_Rng != null
+                ? m_Rng.Next(wantedPosters.Length)
+                : -1;
+
+            m_WantedSurname = m_PosterIndex >= 0 && m_PosterIndex < CarData.WantedSurnames.Length
+                ? CarData.WantedSurnames[m_PosterIndex]
+                : null;
         }
 
         /// <summary>
@@ -568,7 +588,7 @@ namespace DPS
 
             if (m_Spawned < m_Plan.Count)
             {
-                m_Plan[m_Spawned] = CarData.Create(m_Spawned, false, m_WantedPlate, m_Rng, difficulty);
+                m_Plan[m_Spawned] = CarData.Create(m_Spawned, false, m_WantedPlate, m_Rng, difficulty, m_WantedSurname);
                 m_PlanPrefabs[m_Spawned] = PickPrefab(m_LastPrefab);
             }
 
@@ -908,9 +928,10 @@ namespace DPS
             if (wantedCrimeText != null)
                 wantedCrimeText.text = string.IsNullOrEmpty(m_WantedCrime) ? "НАРУШЕНИЙ НЕТ" : m_WantedCrime;
 
-            // Random wanted poster per shift (4 baked suspects); dynamic plate + crime go in a separate footer strip.
-            if (wantedBoardImage != null && wantedPosters != null && wantedPosters.Length > 0 && m_Rng != null)
-                wantedBoardImage.sprite = wantedPosters[m_Rng.Next(wantedPosters.Length)];
+            // The poster is picked in PickWantedPoster() so the passport can name its suspect;
+            // this only paints it.
+            if (wantedBoardImage != null && wantedPosters != null && wantedPosters.Length > 0 && m_PosterIndex >= 0)
+                wantedBoardImage.sprite = wantedPosters[m_PosterIndex];
         }
 
         void UpdateStatus()

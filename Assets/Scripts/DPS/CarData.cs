@@ -46,8 +46,38 @@ namespace DPS
         /// <summary>Rolled once so the breathalyzer reads the same value every time it is used.</summary>
         public BreathResult breath;
 
+        // ---------------------------------------------------------------- passport
+
+        /// <summary>Owner as printed on the passport spread: «Фамилия Имя Отчество».</summary>
+        public string passportFullName = "Иванов Иван Иванович";
+        public string passportBirthDate = "01.01.1990";
+        public string passportExpiryDate = "01.01.2030";
+        public string passportCity = "Саратов";
+
+        /// <summary>Series, number and booklet code exactly as printed under «ПАСПОРТ».</summary>
+        public string passportSeries = "45 18 № 739204";
+
+        /// <summary>True when the document itself is the offence: expired, absurd or a wanted suspect.</summary>
+        public bool hasInvalidPassport;
+
+        /// <summary>Short label shown when the passport is the only reason to detain.</summary>
+        public string passportReason = "ПАСПОРТ";
+
+        public string PassportSurname => PassportPart(0);
+        public string PassportGivenName => PassportPart(1);
+        public string PassportPatronymic => PassportPart(2);
+
+        /// <summary>Bold «ФИО» line of the second page, matching the style of the wanted posters.</summary>
+        public string PassportFullNameUpper => (passportFullName ?? string.Empty).ToUpperInvariant();
+
+        string PassportPart(int index)
+        {
+            var parts = (passportFullName ?? string.Empty).Split(' ');
+            return index < parts.Length ? parts[index] : string.Empty;
+        }
+
         /// <summary>A car is a violator if any offence is present.</summary>
-        public bool HasViolation => isDrunk || isWanted || hasContraband;
+        public bool HasViolation => isDrunk || isWanted || hasContraband || hasInvalidPassport;
 
         /// <summary>Why the car should be detained, for the HUD and summary.</summary>
         public string ViolationSummary
@@ -57,6 +87,7 @@ namespace DPS
                 if (isWanted) return crimeDescription;
                 if (hasContraband) return "\u041A\u041E\u041D\u0422\u0420\u0410\u0411\u0410\u041D\u0414\u0410";
                 if (isDrunk) return "\u0410\u041B\u041A\u041E\u0413\u041E\u041B\u042C";
+                if (hasInvalidPassport) return passportReason;
                 return "\u041D\u0410\u0420\u0423\u0428\u0415\u041D\u0418\u0419 \u041D\u0415\u0422";
             }
         }
@@ -70,6 +101,14 @@ namespace DPS
 
         /// <summary>Same as above with violation/contraband/bribe odds scaled by difficulty.</summary>
         public static CarData Create(int index, bool isWantedCar, string wantedPlate, System.Random rng, ShiftDifficulty difficulty)
+            => Create(index, isWantedCar, wantedPlate, rng, difficulty, null);
+
+        /// <summary>
+        /// Full overload. <paramref name="wantedSurname"/> is the suspect printed on the shift's
+        /// wanted poster, so the wanted car's passport always names the man the board is hunting.
+        /// </summary>
+        public static CarData Create(int index, bool isWantedCar, string wantedPlate, System.Random rng,
+                                     ShiftDifficulty difficulty, string wantedSurname)
         {
             var k = difficulty == ShiftDifficulty.Calm ? 0.6 : difficulty == ShiftDifficulty.Hard ? 1.35 : 1.0;
             var data = new CarData
@@ -85,6 +124,12 @@ namespace DPS
 
             data.isDrunk = !mustBeClean && rng.NextDouble() < 0.45 * k;
             data.hasContraband = !mustBeClean && !isWantedCar && rng.NextDouble() < 0.35 * k;
+
+            // The passport is its own offence, so a sober car with a borrowed document is still a
+            // detention. Rolled before offersBribe: a buck is only offered when there is something
+            // to cover up.
+            data.hasInvalidPassport = !mustBeClean && !isWantedCar && rng.NextDouble() < 0.25 * k;
+
             data.offersBribe = (data.HasViolation || rng.NextDouble() < 0.2 * k) && rng.NextDouble() < System.Math.Min(0.8, 0.5 * k);
 
             if (data.isWanted)
@@ -93,12 +138,133 @@ namespace DPS
                 data.crimeDescription = "\u041F\u0415\u0420\u0415\u0412\u041E\u0417\u041A\u0410 \u041A\u041E\u041D\u0422\u0420\u0410\u0411\u0410\u041D\u0414\u042B";
 
             data.contrabandLabel = RandomContraband(rng);
+            data.AssignPassport(rng, wantedSurname);
             data.driverLine = RandomDriverLine(rng, data);
             data.breath = data.isDrunk
                 ? new BreathResult { isDrunk = true, ppm = 1.2f + (float)rng.NextDouble() * 1.6f }
                 : new BreathResult { isDrunk = false, ppm = 0f };
 
             return data;
+        }
+
+        // ------------------------------------------------------------- passport
+
+        /// <summary>Surnames drawn on the four wanted posters, indexed like <c>ShiftManager.wantedPosters</c>.</summary>
+        public static readonly string[] WantedSurnames = { "Петров", "Сидоров", "Кузнецов", "Федоров" };
+
+        static readonly string[] WantedFirstNames = { "Григорий", "Василий", "Иван", "Дмитрий" };
+
+        static readonly string[] WantedPatronymics = { "Алексеевич", "Павлович", "Сергеевич", "Александрович" };
+
+        /// <summary>Law-abiding surnames: none of them appears on the wanted board.</summary>
+        static readonly string[] CleanSurnames =
+        {
+            "Смирнов", "Волков", "Морозов", "Новиков", "Егоров", "Павлов", "Романов", "Захаров",
+            "Беляев", "Титов", "Гусев", "Крылов", "Никитин", "Орлов", "Тарасов", "Фомин",
+        };
+
+        static readonly string[] GivenNames =
+        {
+            "Александр", "Сергей", "Андрей", "Максим", "Артём", "Денис", "Роман", "Виталий",
+            "Олег", "Игорь", "Павел", "Кирилл", "Вадим", "Евгений", "Никита", "Юрий",
+        };
+
+        static readonly string[] Patronymics =
+        {
+            "Александрович", "Сергеевич", "Андреевич", "Викторович", "Николаевич", "Олегович",
+            "Петрович", "Иванович", "Дмитриевич", "Михайлович", "Валерьевич", "Юрьевич",
+        };
+
+        static readonly string[] Cities =
+        {
+            "г. Саратов", "г. Казань", "г. Омск", "г. Тверь", "г. Воронеж", "г. Пермь",
+            "г. Уфа", "г. Тула", "г. Ижевск", "г. Барнаул", "г. Ярославль", "г. Иркутск",
+        };
+
+        /// <summary>
+        /// Fills the passport fields. Three separate reasons make a document invalid, and each one
+        /// is visible on the spread without any other tool: an expiry date in the past, a date that
+        /// never existed, or the face of the man on the wanted board.
+        /// </summary>
+        void AssignPassport(System.Random rng, string wantedSurname)
+        {
+            var wantedIndex = System.Array.IndexOf(WantedSurnames, wantedSurname);
+            if (wantedIndex < 0)
+                wantedIndex = rng.Next(WantedSurnames.Length);
+
+            if (isWanted)
+            {
+                // The board's man drives the board's car: the passport has to agree with the poster.
+                passportFullName = WantedSurnames[wantedIndex] + " " + WantedFirstNames[wantedIndex] + " " +
+                                   WantedPatronymics[wantedIndex];
+                passportBirthDate = RandomDate(rng, 1972, 2003);
+                passportExpiryDate = RandomDate(rng, 2028, 2035);
+                passportCity = Cities[rng.Next(Cities.Length)];
+                passportSeries = NewPassportSeries(rng);
+                passportReason = "В РОЗЫСКЕ";
+                return;
+            }
+
+            if (!hasInvalidPassport)
+            {
+                passportFullName = CleanSurnames[rng.Next(CleanSurnames.Length)] + " " + GivenNames[rng.Next(GivenNames.Length)] +
+                                   " " + Patronymics[rng.Next(Patronymics.Length)];
+                passportBirthDate = RandomDate(rng, 1972, 2003);
+                passportExpiryDate = RandomDate(rng, 2028, 2035);
+                passportCity = Cities[rng.Next(Cities.Length)];
+                passportSeries = NewPassportSeries(rng);
+                return;
+            }
+
+            switch (rng.Next(3))
+            {
+                case 0: // Expired years ago.
+                    passportFullName = CleanSurnames[rng.Next(CleanSurnames.Length)] + " " + GivenNames[rng.Next(GivenNames.Length)] +
+                                       " " + Patronymics[rng.Next(Patronymics.Length)];
+                    passportBirthDate = RandomDate(rng, 1972, 2003);
+                    passportExpiryDate = "14.05.2019";
+                    passportCity = Cities[rng.Next(Cities.Length)];
+                    passportSeries = NewPassportSeries(rng);
+                    passportReason = "ПАСПОРТ ПРОСРОЧЕН";
+                    break;
+
+                case 1: // A document that could never have been issued.
+                    passportFullName = "Анонимус А.А.";
+                    passportBirthDate = "31.02.1899";
+                    passportExpiryDate = "01.01.2031";
+                    passportCity = rng.Next(2) == 0 ? "г. Готэм" : "г. Атлантида";
+                    passportSeries = "00 00 № 000000";
+                    passportReason = "ПАСПОРТ ПОДДЕЛЬНЫЙ";
+                    break;
+
+                default: // Somebody else's document: the man from the wanted board.
+                    passportFullName = WantedSurnames[wantedIndex] + " " + WantedFirstNames[wantedIndex] + " " +
+                                       WantedPatronymics[wantedIndex];
+                    passportBirthDate = RandomDate(rng, 1972, 2003);
+                    passportExpiryDate = RandomDate(rng, 2028, 2035);
+                    passportCity = Cities[rng.Next(Cities.Length)];
+                    passportSeries = NewPassportSeries(rng);
+                    passportReason = "ПАСПОРТ ЧУЖОЙ";
+                    break;
+            }
+        }
+
+        /// <summary>Real booklet number: <c>45 18 № 739204</c>.</summary>
+        static string NewPassportSeries(System.Random rng)
+        {
+            var region = 10 + rng.Next(80);
+            var year = 10 + rng.Next(24);
+            var number = rng.Next(100000, 999999);
+            return region.ToString("00") + " " + year.ToString("00") + " \u2116 " + number;
+        }
+
+        /// <summary>A plausible <c>dd.MM.yyyy</c> inside the given year span.</summary>
+        static string RandomDate(System.Random rng, int minYear, int maxYear)
+        {
+            var year = rng.Next(minYear, maxYear + 1);
+            var month = rng.Next(1, 13);
+            var day = rng.Next(1, System.DateTime.DaysInMonth(year, month) + 1);
+            return day.ToString("00") + "." + month.ToString("00") + "." + year;
         }
 
         static readonly string[] PlateLetters = { "\u0410", "\u0412", "\u0415", "\u041A", "\u041C", "\u041D", "\u041E", "\u0420", "\u0421", "\u0422", "\u0423", "\u0425" };

@@ -16,7 +16,7 @@ namespace DPS
         /// TEMPORARILY DISABLED: set to false to silence spoken driver voice lines while keeping
         /// subtitles (clip labels) and all fallback text. Set back to true to restore audio.
         /// </summary>
-        public static bool VoiceEnabled = false;
+        public static bool VoiceEnabled = true;
         public const string StopSober = "Stop_Sober";
         public const string StopDrunk = "Stop_Drunk";
         public const string BribeOffer = "Bribe_Offer";

@@ -56,14 +56,17 @@ namespace DPS.EditorTools
             Text(go.transform, "HeaderText", font, 20, H - 92, W - 20, H - 12, 42f, TextAlignmentOptions.Center,
                 "<b><color=#FFD36A>ПАМЯТКА ИНСПЕКТОРА</color> <color=#7FA8D8>—</color> КАК ИГРАТЬ</b>");
 
-            Text(go.transform, "Left", font, 40, 100, 510, H - 120, 25f, TextAlignmentOptions.TopLeft,
+            // 24 px is the largest size at which the left column (25 lines) still fits the 600 px
+            // box: at 25 the last line falls through the footer rule.
+            Text(go.transform, "Left", font, 40, 100, 510, H - 120, 24f, TextAlignmentOptions.TopLeft,
                 Section("1. ХОД ПРОВЕРКИ") +
-                Item("Жезл", "взмахни перед подъезжающей машиной, чтобы остановить.") +
-                Item("Осмотр", "сверь номер с доской «В РОЗЫСКЕ», поднеси алкотестер к окну водителя, открой багажник сзади (ищи оружие).") +
+                Item("Жезл", "взмахни перед подъезжающей машиной — она остановится.") +
+                Item("Осмотр", "номер с доской «В РОЗЫСКЕ», алкотестер к окну, багажник (оружие).") +
+                Item("Паспорт", "книжка у окна: просрочка, подделка, чужое ФИО.") +
                 Item("Решение", "<color=#4CD964><b>ПРОПУСТИТЬ</b></color> (зелёная) или <color=#FF5A4A><b>ЗАДЕРЖАТЬ</b></color> (красная).") +
                 "\n" + Section("2. ОШИБКИ И ВЗЯТКИ") +
-                Item("Ошибка", "задержать невиновного или пропустить нарушителя (пьяный, в розыске, оружие).") +
-                Item("Взятка", "купюры из окна — в «ЯЩИК ДЛЯ ВЗЯТОК». Деньги твои, ошибкой не считается, но звание сразу коррупционное."));
+                Item("Ошибка", "задержал невиновного или пропустил нарушителя: пьяный, розыск, оружие, паспорт.") +
+                Item("Взятка", "купюры — в «ЯЩИК ДЛЯ ВЗЯТОК». Не ошибка, но звание сразу коррупционное."));
 
             Text(go.transform, "Right", font, 552, 100, W - 40, H - 120, 25f, TextAlignmentOptions.TopLeft,
                 Section("3. ВЕРДИКТ") +
