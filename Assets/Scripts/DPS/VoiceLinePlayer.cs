@@ -6,9 +6,17 @@ namespace DPS
     /// <summary>
     /// Plays recorded driver phrases from Resources/Voice/&lt;category&gt;. Empty or missing folders are
     /// silently ignored, so lines can be dropped in later without touching code or the scene.
+    ///
+    /// Voice playback can be temporarily disabled via <see cref="VoiceEnabled"/>. When disabled, no
+    /// audio is produced, but a clip is still picked and returned so callers keep showing text subtitles.
     /// </summary>
     public static class VoiceLinePlayer
     {
+        /// <summary>
+        /// TEMPORARILY DISABLED: set to false to silence spoken driver voice lines while keeping
+        /// subtitles (clip labels) and all fallback text. Set back to true to restore audio.
+        /// </summary>
+        public static bool VoiceEnabled = false;
         public const string StopSober = "Stop_Sober";
         public const string StopDrunk = "Stop_Drunk";
         public const string BribeOffer = "Bribe_Offer";
@@ -30,7 +38,7 @@ namespace DPS
             s_Source = null;
         }
 
-        public static bool IsPlaying => s_Source != null && s_Source.isPlaying;
+        public static bool IsPlaying => VoiceEnabled && s_Source != null && s_Source.isPlaying;
 
         public static bool HasClips(string category)
         {
@@ -38,14 +46,24 @@ namespace DPS
         }
 
         /// <summary>
-        /// Plays one clip from the category. Returns the clip actually played, or null when nothing
-        /// was played (empty folder, or interrupt=false while a voice is already playing).
+        /// Picks one clip from the category. Returns the clip picked, or null when nothing was picked
+        /// (empty folder, or interrupt=false while a voice is already playing). When voice playback is
+        /// disabled (<see cref="VoiceEnabled"/> = false) no audio is produced, but the picked clip is
+        /// still returned so subtitles keep working.
         /// </summary>
         public static AudioClip Play(string category, Vector3 worldPos, bool interrupt = true)
         {
             var clips = GetClips(category);
             if (clips.Length == 0)
                 return null;
+
+            // Voice disabled: no audio, but still pick a clip so text subtitles render.
+            if (!VoiceEnabled)
+            {
+                if (s_Source != null && s_Source.isPlaying)
+                    s_Source.Stop();
+                return PickClip(category, clips);
+            }
 
             var source = GetSource();
             if (source.isPlaying)
